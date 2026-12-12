@@ -44,7 +44,7 @@ export default function Reader() {
   const [isPaused, setIsPaused] = useState(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoice, setSelectedVoice] = useState('');
-  const [speechRate, setSpeechRate] = useState<number>(1.0);
+  const [speechRate, setSpeechRate] = useState<number>(2.3);
   const [speechPitch, setSpeechPitch] = useState<number>(1.0);
   const [activeSpeechLoc, setActiveSpeechLoc] = useState<{ chapterIdx: number; paraIdx: number } | null>(null);
 
@@ -71,6 +71,24 @@ export default function Reader() {
 
   const isSpeakingRef = useRef(isSpeaking);
   isSpeakingRef.current = isSpeaking;
+
+  // Live refs so mid-playback setting changes (voice/rate/pitch/engine) take
+  // effect on the next paragraph, instead of being frozen in the recursive
+  // onend closure captured when speech started.
+  const speechRateRef = useRef(speechRate);
+  speechRateRef.current = speechRate;
+
+  const speechPitchRef = useRef(speechPitch);
+  speechPitchRef.current = speechPitch;
+
+  const selectedVoiceRef = useRef(selectedVoice);
+  selectedVoiceRef.current = selectedVoice;
+
+  const voicesRef = useRef(voices);
+  voicesRef.current = voices;
+
+  const ttsEngineRef = useRef(ttsEngine);
+  ttsEngineRef.current = ttsEngine;
 
   // Theme application
   useEffect(() => {
@@ -508,7 +526,7 @@ export default function Reader() {
     }
 
     // Engine 1: In-Device TTS (Offline Web Speech API)
-    if (ttsEngine === 'device') {
+    if (ttsEngineRef.current === 'device') {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         alert('Device Web Speech API is not supported in this browser.');
         stopSpeaking();
@@ -516,11 +534,11 @@ export default function Reader() {
       }
 
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
-      utterance.rate = speechRate;
-      utterance.pitch = speechPitch;
+      utterance.rate = speechRateRef.current;
+      utterance.pitch = speechPitchRef.current;
 
-      if (selectedVoice) {
-        const v = voices.find(voice => voice.name === selectedVoice);
+      if (selectedVoiceRef.current) {
+        const v = voicesRef.current.find(voice => voice.name === selectedVoiceRef.current);
         if (v) utterance.voice = v;
       }
 
@@ -541,7 +559,7 @@ export default function Reader() {
       const audioUrl = `/api/tts?text=${encodeURIComponent(textToSpeak)}&lang=${lang}`;
       const audio = new Audio(audioUrl);
       cloudAudioRef.current = audio;
-      audio.playbackRate = speechRate;
+      audio.playbackRate = speechRateRef.current;
 
       audio.onended = () => {
         speakParagraph(chapterIdx, paraIdx + 1);
