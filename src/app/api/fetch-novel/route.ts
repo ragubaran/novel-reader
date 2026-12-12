@@ -82,7 +82,44 @@ export async function GET(request: Request) {
     const $ = cheerio.load(html);
 
     // ==========================================
-    // 1. Specialized Handler: wtr-lab.com
+    // 1. Specialized Handler: novelping.com
+    // ==========================================
+    const isNovelPing = targetUrl.includes('novelping.com');
+    if (isNovelPing) {
+      try {
+        const contentEl = $('#chr-content');
+        const chapterTitle = $('.chr-title .chr-text').first().text().trim() || $('.chr-title').first().text().trim();
+        const bookTitle = $('h1 .novel-link, h1 a.novel-link').first().text().trim() || $('h1').first().text().trim();
+
+        if (contentEl.length > 0 && chapterTitle) {
+          contentEl.find('script, style, ins, iframe, .ads, .adsbygoogle').remove();
+          const paragraphs = contentEl
+            .find('p')
+            .map((_, el) => $(el).text().trim())
+            .get()
+            .filter(p => p.length > 0);
+
+          const prevUrl = $('[data-chapter-nav="prev"]').first().attr('href') || '';
+          const nextUrl = $('[data-chapter-nav="next"]').first().attr('href') || '';
+          const indexUrl = $('h1 a.novel-link, h1 a').first().attr('href') || '';
+
+          return NextResponse.json({
+            title: chapterTitle,
+            bookTitle,
+            paragraphs,
+            prevUrl,
+            nextUrl,
+            indexUrl,
+            originalUrl: targetUrl
+          });
+        }
+      } catch (npErr) {
+        console.error('novelping specific extraction failed, falling back to standard parsing:', npErr);
+      }
+    }
+
+    // ==========================================
+    // 2. Specialized Handler: wtr-lab.com
     // ==========================================
     const isWtrLab = targetUrl.includes('wtr-lab.com') || $('#__NEXT_DATA__').length > 0;
     if (isWtrLab) {
@@ -149,7 +186,7 @@ export async function GET(request: Request) {
     }
 
     // ==========================================
-    // 2. Generic & Chinese Novel Site Scraper
+    // 3. Generic & Chinese Novel Site Scraper
     // ==========================================
 
     // Title Extraction
